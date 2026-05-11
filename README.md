@@ -1,4 +1,4 @@
-# Accesco Living — AI Image Enhancement Engine
+ AI Image Enhancement Engine
 
 Visual quality pipeline for standardising social media assets.  
 Four open-source models wired into a single Flask API + HTML/JS frontend.
@@ -8,7 +8,7 @@ Four open-source models wired into a single Flask API + HTML/JS frontend.
 ## Project structure
 
 ```
-accesco_image_engine/
+
 ├── backend/
 │   ├── app.py              ← Flask API (all four pipeline stages)
 │   └── weights/            ← model .pth files (see setup.sh)
@@ -26,7 +26,6 @@ accesco_image_engine/
 ```bash
 # 1. Clone / place files
 git clone <your-repo>
-cd accesco_image_engine
 
 # 2. Run setup (creates venv, installs deps, downloads weights)
 chmod +x setup.sh && ./setup.sh
