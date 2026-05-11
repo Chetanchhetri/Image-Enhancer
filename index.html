@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Image Enhancement Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ── Reset & Base ─────────────────────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --teal:#1D9E75;--teal-lt:#E1F5EE;--teal-dk:#085041;
+  --purple:#534AB7;--purple-lt:#EEEDFE;--purple-dk:#3C3489;
+  --coral:#D85A30;--coral-lt:#FAECE7;--coral-dk:#993C1D;
+  --blue:#378ADD;--blue-lt:#E6F1FB;--blue-dk:#0C447C;
+  --amber:#BA7517;--amber-lt:#FAEEDA;
+  --gray-50:#F1EFE8;--gray-100:#D3D1C7;--gray-600:#5F5E5A;--gray-900:#2C2C2A;
+  --bg:#fff;--bg2:#F8F8F6;--bg3:#F1EFE8;
+  --txt:#1A1A18;--txt2:#6B6B67;--txt3:#9E9E9A;
+  --brd:rgba(0,0,0,0.1);--brd2:rgba(0,0,0,0.2);
+  --radius:10px;--radius-lg:14px;
+  --mono:'DM Mono',monospace;--head:'Syne',sans-serif;
+  --shadow:0 1px 3px rgba(0,0,0,0.06),0 4px 12px rgba(0,0,0,0.04);
+}
+html{font-family:var(--head);background:var(--bg3);color:var(--txt);min-height:100vh}
+body{min-height:100vh}
+
+/* ── Layout ───────────────────────────────────────────────────── */
+.app{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+.sidebar{background:var(--bg);border-right:1px solid var(--brd);padding:24px 0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
+.main{padding:32px;overflow-y:auto}
+
+/* ── Sidebar ──────────────────────────────────────────────────── */
+.logo{padding:0 20px 20px;border-bottom:1px solid var(--brd);margin-bottom:16px}
+.logo-mark{font-size:13px;font-weight:700;letter-spacing:2px;color:var(--txt3);text-transform:uppercase;margin-bottom:4px}
+.logo-title{font-size:17px;font-weight:800;color:var(--txt)}
+.logo-sub{font-size:11px;font-family:var(--mono);color:var(--txt3);margin-top:2px}
+
+.nav-section{padding:0 12px;margin-bottom:8px}
+.nav-label{font-size:10px;font-family:var(--mono);color:var(--txt3);letter-spacing:1.5px;text-transform:uppercase;padding:0 8px;margin-bottom:4px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;transition:background 0.15s;font-size:13px;font-weight:600;color:var(--txt2);border:none;background:none;width:100%;text-align:left}
+.nav-item:hover{background:var(--bg2)}
+.nav-item.active{background:var(--teal-lt);color:var(--teal-dk)}
+.nav-icon{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;background:var(--bg3)}
+.nav-item.active .nav-icon{background:var(--teal);color:#fff}
+.nav-badge{margin-left:auto;font-size:10px;font-family:var(--mono);background:var(--teal-lt);color:var(--teal-dk);padding:2px 7px;border-radius:20px}
+
+.sidebar-bottom{margin-top:auto;padding:16px 20px 0;border-top:1px solid var(--brd)}
+.device-chip{display:flex;align-items:center;gap:8px;background:var(--bg2);border-radius:8px;padding:10px 12px;font-size:12px;font-family:var(--mono)}
+.device-dot{width:7px;height:7px;border-radius:50%}
+.device-dot.cuda{background:var(--teal)}
+.device-dot.cpu{background:var(--amber)}
+
+/* ── Page header ──────────────────────────────────────────────── */
+.page-header{margin-bottom:28px;display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.page-title{font-size:26px;font-weight:800;color:var(--txt);letter-spacing:-0.5px}
+.page-sub{font-size:13px;color:var(--txt2);margin-top:4px;font-family:var(--mono)}
+.status-pill{display:flex;align-items:center;gap:6px;background:var(--teal-lt);border:1px solid rgba(29,158,117,0.25);border-radius:20px;padding:6px 14px;font-size:12px;font-family:var(--mono);color:var(--teal-dk);white-space:nowrap}
+.pulse{width:6px;height:6px;border-radius:50%;background:var(--teal);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.35}}
+
+/* ── Upload Zone ──────────────────────────────────────────────── */
+.upload-zone{background:var(--bg);border:2px dashed var(--brd2);border-radius:var(--radius-lg);padding:40px;text-align:center;cursor:pointer;transition:border-color 0.2s,background 0.2s;margin-bottom:24px;position:relative}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--teal);background:var(--teal-lt)}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-icon{font-size:36px;margin-bottom:12px;color:var(--txt3)}
+.upload-title{font-size:15px;font-weight:700;color:var(--txt);margin-bottom:4px}
+.upload-hint{font-size:12px;font-family:var(--mono);color:var(--txt3)}
+.preview-wrap{display:none;margin-bottom:24px;gap:16px;grid-template-columns:1fr 1fr}
+.preview-wrap.show{display:grid}
+.preview-card{background:var(--bg);border-radius:var(--radius-lg);border:1px solid var(--brd);overflow:hidden}
+.preview-label{padding:10px 14px;font-size:11px;font-family:var(--mono);font-weight:500;color:var(--txt2);border-bottom:1px solid var(--brd);display:flex;align-items:center;justify-content:space-between}
+.preview-card img{width:100%;display:block;object-fit:contain;max-height:280px;background:var(--bg2)}
+
+/* ── Pipeline Cards ───────────────────────────────────────────── */
+.pipeline-title{font-size:12px;font-family:var(--mono);color:var(--txt3);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:12px}
+.pipeline-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:24px}
+.stage-card{background:var(--bg);border:1px solid var(--brd);border-radius:var(--radius-lg);padding:16px;transition:transform 0.15s,border-color 0.2s;position:relative}
+.stage-card:hover{transform:translateY(-1px)}
+.stage-card.s1{border-left:3px solid var(--teal)}
+.stage-card.s2{border-left:3px solid var(--purple)}
+.stage-card.s3{border-left:3px solid var(--coral)}
+.stage-card.s4{border-left:3px solid var(--blue)}
+.stage-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.stage-num{font-size:10px;font-family:var(--mono);color:var(--txt3);background:var(--bg3);border-radius:4px;padding:2px 7px;font-weight:500}
+.stage-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.s1 .stage-icon{background:var(--teal-lt);color:var(--teal-dk)}
+.s2 .stage-icon{background:var(--purple-lt);color:var(--purple-dk)}
+.s3 .stage-icon{background:var(--coral-lt);color:var(--coral-dk)}
+.s4 .stage-icon{background:var(--blue-lt);color:var(--blue-dk)}
+.stage-name{font-size:13px;font-weight:700;color:var(--txt)}
+.stage-model{font-size:10px;font-family:var(--mono);color:var(--txt3)}
+
+.control-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.control-label{font-size:12px;font-family:var(--mono);color:var(--txt2)}
+.control-val{font-size:12px;font-family:var(--mono);font-weight:500;color:var(--txt)}
+.slider-wrap{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.slider-wrap label{font-size:11px;font-family:var(--mono);color:var(--txt2);min-width:76px}
+.slider-wrap input[type=range]{flex:1;accent-color:var(--teal);height:3px}
+.slider-wrap .sv{font-size:11px;font-family:var(--mono);min-width:32px;text-align:right;color:var(--txt)}
+.select-sm{font-size:11px;font-family:var(--mono);padding:4px 8px;border-radius:6px;border:1px solid var(--brd);background:var(--bg2);color:var(--txt);cursor:pointer;width:100%;margin-bottom:10px}
+
+/* Toggle */
+.tog-wrap{display:flex;align-items:center;gap:6px}
+.tog{position:relative;width:30px;height:17px;border-radius:9px;cursor:pointer;border:none;padding:0;transition:background 0.2s}
+.tog.on{background:var(--teal)}
+.tog.off{background:var(--gray-100)}
+.tog-thumb{position:absolute;top:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:left 0.2s;box-shadow:0 1px 2px rgba(0,0,0,0.2)}
+.tog.on .tog-thumb{left:15px}
+.tog.off .tog-thumb{left:2px}
+
+/* ── Settings row ─────────────────────────────────────────────── */
+.settings-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px}
+.settings-card{background:var(--bg);border:1px solid var(--brd);border-radius:var(--radius-lg);padding:16px}
+.settings-title{font-size:12px;font-family:var(--mono);color:var(--txt2);font-weight:500;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.format-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fmt-btn{padding:10px;border-radius:8px;border:1px solid var(--brd);background:var(--bg2);cursor:pointer;text-align:center;transition:border-color 0.2s,background 0.2s}
+.fmt-btn:hover{border-color:var(--brd2);background:var(--bg)}
+.fmt-btn.sel{border-color:var(--teal);background:var(--teal-lt)}
+.fmt-icon{font-size:18px;margin-bottom:4px}
+.fmt-name{font-size:11px;font-weight:700;color:var(--txt)}
+.fmt-dim{font-size:10px;font-family:var(--mono);color:var(--txt3)}
+
+/* ── Run button ───────────────────────────────────────────────── */
+.run-section{margin-bottom:24px}
+.run-btn{width:100%;padding:14px;background:var(--teal);border:none;border-radius:var(--radius);color:#fff;font-size:15px;font-weight:800;font-family:var(--head);cursor:pointer;letter-spacing:0.3px;transition:opacity 0.2s,transform 0.1s;display:flex;align-items:center;justify-content:center;gap:8px}
+.run-btn:hover{opacity:0.9}
+.run-btn:active{transform:scale(0.99)}
+.run-btn:disabled{opacity:0.5;cursor:not-allowed}
+.progress-rail{margin-top:12px;height:4px;background:var(--bg3);border-radius:4px;overflow:hidden;display:none}
+.progress-fill{height:100%;background:var(--teal);border-radius:4px;width:0;transition:width 0.4s ease}
+.progress-rail.show{display:block}
+
+/* ── Log panel ────────────────────────────────────────────────── */
+.log-panel{background:var(--gray-900);border-radius:var(--radius-lg);padding:16px;font-family:var(--mono);font-size:12px;line-height:1.9;max-height:220px;overflow-y:auto}
+.log-line{display:flex;gap:10px;color:#9E9E9A}
+.log-line .ts{color:#5F5E5A;min-width:44px}
+.log-line .ok{color:#1D9E75}
+.log-line .info{color:#378ADD}
+.log-line .warn{color:#BA7517}
+.log-line .err{color:#E24B4A}
+.log-line .msg{color:#D3D1C7}
+
+/* ── Notification ─────────────────────────────────────────────── */
+.notif{position:fixed;top:20px;right:20px;background:var(--txt);color:#fff;padding:12px 18px;border-radius:10px;font-size:13px;font-family:var(--mono);z-index:999;opacity:0;transform:translateY(-8px);transition:opacity 0.25s,transform 0.25s;pointer-events:none;max-width:320px}
+.notif.show{opacity:1;transform:translateY(0)}
+.notif.success{background:var(--teal-dk)}
+.notif.error{background:#A32D2D}
+
+/* ── Download bar ─────────────────────────────────────────────── */
+.dl-bar{display:none;align-items:center;gap:12px;background:var(--teal-lt);border:1px solid rgba(29,158,117,0.3);border-radius:var(--radius);padding:12px 16px;margin-top:12px}
+.dl-bar.show{display:flex}
+.dl-bar span{font-size:13px;color:var(--teal-dk);font-weight:600;flex:1}
+.dl-btn{padding:7px 16px;background:var(--teal);color:#fff;border:none;border-radius:7px;font-size:12px;font-weight:700;font-family:var(--head);cursor:pointer;transition:opacity 0.2s}
+.dl-btn:hover{opacity:0.85}
+
+/* ── Responsive ───────────────────────────────────────────────── */
+@media(max-width:900px){
+  .app{grid-template-columns:1fr}
+  .sidebar{position:relative;height:auto;flex-direction:row;flex-wrap:wrap;padding:12px;border-right:none;border-bottom:1px solid var(--brd)}
+  .logo{border-bottom:none;padding-bottom:0;margin-bottom:0}
+  .nav-section{display:flex;flex-wrap:wrap;gap:4px}
+  .nav-label{display:none}
+  .sidebar-bottom{display:none}
+  .main{padding:16px}
+  .pipeline-grid{grid-template-columns:1fr 1fr}
+  .settings-row{grid-template-columns:1fr}
+  .preview-wrap{grid-template-columns:1fr}
+}
+@media(max-width:500px){
+  .pipeline-grid{grid-template-columns:1fr}
+  .format-grid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── Sidebar ──────────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-mark">Accesco Living</div>
+      <div class="logo-title">Image Engine</div>
+      <div class="logo-sub">Visual Quality Pipeline v2.4</div>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-label">Pipeline</div>
+      <button class="nav-item active" onclick="showPage('enhance')">
+        <span class="nav-icon">✦</span>Enhance
+        <span class="nav-badge">Active</span>
+      </button>
+      <button class="nav-item" onclick="showPage('upscale')">
+        <span class="nav-icon">⊕</span>Upscale only
+      </button>
+      <button class="nav-item" onclick="showPage('face')">
+        <span class="nav-icon">◎</span>Face restore
+      </button>
+      <button class="nav-item" onclick="showPage('rembg')">
+        <span class="nav-icon">⊘</span>Remove BG
+      </button>
+      <button class="nav-item" onclick="showPage('inpaint')">
+        <span class="nav-icon">⬡</span>Inpaint / Fill
+      </button>
+    </div>
+
+    <div class="nav-section" style="margin-top:16px">
+      <div class="nav-label">System</div>
+      <button class="nav-item" onclick="checkStatus()">
+        <span class="nav-icon">◈</span>Model status
+      </button>
+    </div>
+
+    <div class="sidebar-bottom">
+      <div class="device-chip">
+        <div class="device-dot cpu" id="device-dot"></div>
+        <span style="font-size:11px;color:var(--txt2)" id="device-label">Checking device…</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Main ─────────────────────────────────────────────────── -->
+  <main class="main">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Enhancement Pipeline</div>
+        <div class="page-sub">Upscale → Restore → Isolate → Fill · Real-ESRGAN · GFPGAN · U²-Net · SDXL-Turbo</div>
+      </div>
+      <div class="status-pill"><span class="pulse"></span><span id="api-status">Connecting…</span></div>
+    </div>
+
+    <!-- Upload -->
+    <div class="upload-zone" id="upload-zone">
+      <input type="file" accept="image/*" id="file-input" onchange="handleFile(this)">
+      <div class="upload-icon">⬆</div>
+      <div class="upload-title">Drop your image here</div>
+      <div class="upload-hint">JPG · PNG · WEBP · BMP — mobile uploads welcome</div>
+    </div>
+
+    <!-- Preview -->
+    <div class="preview-wrap" id="preview-wrap">
+      <div class="preview-card">
+        <div class="preview-label">
+          <span>Original</span>
+          <span id="orig-dim" style="color:var(--txt3)"></span>
+        </div>
+        <img id="preview-orig" src="" alt="Original">
+      </div>
+      <div class="preview-card">
+        <div class="preview-label">
+          <span>Enhanced</span>
+          <span id="out-dim" style="color:var(--teal-dk)"></span>
+        </div>
+        <img id="preview-out" src="" alt="Enhanced" style="opacity:0.3">
+      </div>
+    </div>
+
+    <!-- Pipeline stage cards -->
+    <div class="pipeline-title">⬡ Pipeline stages</div>
+    <div class="pipeline-grid">
+
+      <!-- S1 Real-ESRGAN -->
+      <div class="stage-card s1">
+        <div class="stage-head">
+          <span class="stage-num">01</span>
+          <span class="stage-icon">⊕</span>
+          <div>
+            <div class="stage-name">Upscaling</div>
+            <div class="stage-model">Real-ESRGAN</div>
+          </div>
+        </div>
+        <div class="slider-wrap">
+          <label>Scale factor</label>
+          <input type="range" min="2" max="8" step="2" value="4" id="scale"
+                 oninput="sv('scale-v',this.value+'×')">
+          <span class="sv" id="scale-v">4×</span>
+        </div>
+        <div class="slider-wrap">
+          <label>Denoise</label>
+          <input type="range" min="0" max="100" value="65" id="denoise"
+                 oninput="sv('denoise-v',this.value+'%')">
+          <span class="sv" id="denoise-v">65%</span>
+        </div>
+        <div class="control-row">
+          <span class="control-label">Artifact reduction</span>
+          <button class="tog on" id="t-artifact" onclick="tog(this)"><span class="tog-thumb"></span></button>
+        </div>
+        <div class="control-row">
+          <span class="control-label">Tile mode</span>
+          <button class="tog on" id="t-tile" onclick="tog(this)"><span class="tog-thumb"></span></button>
+        </div>
+      </div>
+
+      <!-- S2 GFPGAN -->
+      <div class="stage-card s2">
+        <div class="stage-head">
+          <span class="stage-num">02</span>
+          <span class="stage-icon">◎</span>
+          <div>
+            <div class="stage-name">Face Restore</div>
+            <div class="stage-model">GFPGAN · CodeFormer</div>
+          </div>
+        </div>
+        <select class="select-sm" id="face-model">
+          <option value="gfpgan">GFPGAN v1.4</option>
+          <option value="codeformer">CodeFormer</option>
+          <option value="auto">Auto-select</option>
+        </select>
+        <div class="slider-wrap">
+          <label>Fidelity wt.</label>
+          <input type="range" min="0" max="100" value="70" id="fidelity"
+                 oninput="sv('fid-v',this.value+'%')">
+          <span class="sv" id="fid-v">70%</span>
+        </div>
+        <div class="control-row">
+          <span class="control-label">Eye enhancement</span>
+          <button class="tog on" id="t-eye" onclick="tog(this)"><span class="tog-thumb"></span></button>
+        </div>
+        <div class="control-row">
+          <span class="control-label">Skin texture regen</span>
+          <button class="tog on" id="t-skin" onclick="tog(this)"><span class="tog-thumb"></span></button>
+        </div>
+      </div>
+
+      <!-- S3 Rembg -->
+      <div class="stage-card s3">
+        <div class="stage-head">
+          <span class="stage-num">03</span>
+          <span class="stage-icon">⊘</span>
+          <div>
+            <div class="stage-name">Subject Isolation</div>
+            <div class="stage-model">Rembg · U²-Net</div>
+          </div>
+        </div>
+        <select class="select-sm" id="rembg-model">
+          <option value="u2net">u2net (general)</option>
+          <option value="u2net_human_seg">u2net_human_seg</option>
+          <option value="u2net_cloth_seg">u2net_cloth_seg</option>
+          <option value="isnet-general-use">isnet-general-use</option>
+          <option value="silueta">silueta (fast)</option>
+        </select>
+        <div class="control-row">
+          <span class="control-label">Remove background</span>
+          <button class="tog off" id="t-rembg" onclick="tog(this)"><span class="tog-thumb"></span></button>
+        </div>
+        <div class="control-row">
+          <span class="control-label">Alpha matting</span>
+          <button class="tog on" id="t-alpha" onclick="tog(this)"><span class="tog-thumb"></span></button>
+        </div>
+        <div class="control-row">
+          <span class="control-label">Hair-aware mask</span>
+          <button class="tog off" id="t-hair" onclick="tog(this)"><span class="tog-thumb"></span></button>
+        </div>
+      </div>
+
+      <!-- S4 SDXL-Turbo -->
+      <div class="stage-card s4">
+        <div class="stage-head">
+          <span class="stage-num">04</span>
+          <span class="stage-icon">⬡</span>
+          <div>
+            <div class="stage-name">Generative Fill</div>
+            <div class="stage-model">SDXL-Turbo · sub-second</div>
+          </div>
+        </div>
+        <select class="select-sm" id="fill-mode">
+          <option value="inpaint">Inpainting — remove objects</option>
+          <option value="outpaint">Outpainting — expand borders</option>
+          <option value="replace">Object replacement</option>
+        </select>
+        <div class="slider-wrap">
+          <label>Steps</label>
+          <input type="range" min="1" max="8" value="4" id="steps"
+                 oninput="sv('steps-v',this.value)">
+          <span class="sv" id="steps-v">4</span>
+        </div>
+        <div class="control-row">
+          <span class="control-label">Guidance scale</span>
+          <span class="control-val">0.0 (turbo)</span>
+        </div>
+        <div class="control-row">
+          <span class="control-label">Consistency blend</span>
+          <button class="tog on" id="t-blend" onclick="tog(this)"><span class="tog-thumb"></span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Output settings -->
+    <div class="settings-row">
+      <div class="settings-card">
+        <div class="settings-title">⊡ Output format</div>
+        <div class="format-grid">
+          <div class="fmt-btn sel" onclick="selFmt(this,'1:1')">
+            <div class="fmt-icon">▣</div>
+            <div class="fmt-name">Feed Post</div>
+            <div class="fmt-dim">1080 × 1080</div>
+          </div>
+          <div class="fmt-btn" onclick="selFmt(this,'9:16')">
+            <div class="fmt-icon">▮</div>
+            <div class="fmt-name">Story / Reel</div>
+            <div class="fmt-dim">1080 × 1920</div>
+          </div>
+          <div class="fmt-btn" onclick="selFmt(this,'16:9')">
+            <div class="fmt-icon">▬</div>
+            <div class="fmt-name">YouTube</div>
+            <div class="fmt-dim">1920 × 1080</div>
+          </div>
+          <div class="fmt-btn" onclick="selFmt(this,null)">
+            <div class="fmt-icon">◻</div>
+            <div class="fmt-name">Custom</div>
+            <div class="fmt-dim">original size</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-title">◈ Inpaint prompt</div>
+        <textarea id="inpaint-prompt" placeholder="Optional: describe what should fill the masked area…"
+          style="width:100%;height:72px;border-radius:8px;border:1px solid var(--brd);background:var(--bg2);padding:10px 12px;font-size:12px;font-family:var(--mono);color:var(--txt);resize:none;outline:none"></textarea>
+        <div style="margin-top:10px">
+          <div class="settings-title">⬆ Outpaint expand (px)</div>
+          <div class="slider-wrap" style="margin-bottom:0">
+            <label>Border px</label>
+            <input type="range" min="64" max="512" step="64" value="128" id="expand"
+                   oninput="sv('expand-v',this.value+'px')">
+            <span class="sv" id="expand-v">128px</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Run -->
+    <div class="run-section">
+      <button class="run-btn" id="run-btn" onclick="runPipeline()">
+        ✦ Run Enhancement Pipeline
+      </button>
+      <div class="progress-rail" id="prog-rail">
+        <div class="progress-fill" id="prog-fill"></div>
+      </div>
+      <div class="dl-bar" id="dl-bar">
+        <span id="dl-info">Enhanced image ready</span>
+        <button class="dl-btn" onclick="downloadResult()">⬇ Download</button>
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="pipeline-title">⬡ Pipeline log</div>
+    <div class="log-panel" id="log-panel">
+      <div class="log-line"><span class="ts">init</span><span class="info msg">Image Enhancement Engine ready.</span></div>
+      <div class="log-line"><span class="ts">init</span><span class="info msg">Upload an image and press Run to begin.</span></div>
+    </div>
+  </main>
+</div>
+
+<!-- Notification -->
+<div class="notif" id="notif"></div>
+
+<script>
+const API = 'http://localhost:5000';
+let uploadedB64 = null;
+let resultB64   = null;
+let outputFmt   = '1:1';
+
+/* ── Utilities ──────────────────────────────────────────────── */
+function sv(id, val){ document.getElementById(id).textContent = val }
+function tog(btn){
+  btn.classList.toggle('on');
+  btn.classList.toggle('off');
+}
+function selFmt(el, fmt){
+  document.querySelectorAll('.fmt-btn').forEach(b=>b.classList.remove('sel'));
+  el.classList.add('sel');
+  outputFmt = fmt;
+}
+function pad(n){ return String(n).padStart(2,'0') }
+function nowTs(){
+  const d=new Date();
+  return pad(d.getMinutes())+':'+pad(d.getSeconds());
+}
+function addLog(type, msg){
+  const p = document.getElementById('log-panel');
+  const el = document.createElement('div');
+  el.className = 'log-line';
+  const sym = {ok:'✓',info:'→',warn:'⚠',err:'✗'}[type]||'·';
+  el.innerHTML = `<span class="ts">${nowTs()}</span><span class="${type}">${sym}</span><span class="msg">${msg}</span>`;
+  p.appendChild(el);
+  p.scrollTop = p.scrollHeight;
+}
+function notify(msg, type='success'){
+  const n = document.getElementById('notif');
+  n.textContent = msg;
+  n.className = `notif ${type} show`;
+  setTimeout(()=>n.classList.remove('show'), 3200);
+}
+function setProgress(pct){
+  const rail = document.getElementById('prog-rail');
+  rail.classList.add('show');
+  document.getElementById('prog-fill').style.width = pct+'%';
+}
+
+/* ── File Upload ────────────────────────────────────────────── */
+function handleFile(input){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const dataUrl = e.target.result;
+    uploadedB64 = dataUrl.split(',')[1];
+    document.getElementById('preview-orig').src = dataUrl;
+    document.getElementById('preview-out').src  = dataUrl;
+    document.getElementById('preview-out').style.opacity = '0.3';
+    document.getElementById('preview-wrap').classList.add('show');
+    document.getElementById('upload-zone').style.display = 'none';
+
+    const img = new Image();
+    img.onload = ()=>{ document.getElementById('orig-dim').textContent = img.naturalWidth+'×'+img.naturalHeight }
+    img.src = dataUrl;
+
+    addLog('ok', `Loaded: ${file.name} (${(file.size/1024).toFixed(0)} KB)`);
+    resultB64 = null;
+    document.getElementById('dl-bar').classList.remove('show');
+  };
+  reader.readAsDataURL(file);
+}
+
+/* ── Drag-and-drop ──────────────────────────────────────────── */
+const zone = document.getElementById('upload-zone');
+zone.addEventListener('dragover', e=>{ e.preventDefault(); zone.classList.add('drag') });
+zone.addEventListener('dragleave', ()=>zone.classList.remove('drag'));
+zone.addEventListener('drop', e=>{
+  e.preventDefault(); zone.classList.remove('drag');
+  const fi = document.getElementById('file-input');
+  fi.files = e.dataTransfer.files;
+  handleFile(fi);
+});
+
+/* ── Status check ───────────────────────────────────────────── */
+async function checkStatus(){
+  try{
+    const r = await fetch(API+'/api/status');
+    const d = await r.json();
+    document.getElementById('api-status').textContent = 'All models ready';
+    const dot = document.getElementById('device-dot');
+    const lbl = document.getElementById('device-label');
+    if(d.device === 'cuda'){ dot.className='device-dot cuda'; lbl.textContent='CUDA GPU · '+d.loaded_models.length+' models' }
+    else{ dot.className='device-dot cpu'; lbl.textContent='CPU · '+d.loaded_models.length+' models' }
+    addLog('ok', `Device: ${d.device} | models loaded: ${d.loaded_models.join(', ')||'none yet'}`);
+  }catch(err){
+    document.getElementById('api-status').textContent = 'API offline';
+    addLog('err', 'Cannot reach backend at '+API);
+  }
+}
+
+/* ── Run pipeline ───────────────────────────────────────────── */
+async function runPipeline(){
+  if(!uploadedB64){ notify('Please upload an image first', 'error'); return }
+
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true; btn.textContent = '⏳ Processing…';
+  setProgress(5);
+
+  const body = {
+    image: uploadedB64,
+    upscale_scale:    parseInt(document.getElementById('scale').value),
+    face_model:       document.getElementById('face-model').value,
+    face_fidelity:    parseInt(document.getElementById('fidelity').value)/100,
+    rembg_model:      document.getElementById('rembg-model').value,
+    remove_background: document.getElementById('t-rembg').classList.contains('on'),
+    inpaint_prompt:   document.getElementById('inpaint-prompt').value || 'high quality, sharp, detailed',
+    inpaint_steps:    parseInt(document.getElementById('steps').value),
+    output_format:    outputFmt,
+  };
+
+  addLog('info', `Starting pipeline: ×${body.upscale_scale} upscale · ${body.face_model} · rembg=${body.remove_background}`);
+  setProgress(10);
+
+  const stageLabels = [
+    [20,'Stage 1 — Real-ESRGAN: upscaling & denoising…'],
+    [45,'Stage 2 — Face restoration running…'],
+    [65,'Stage 3 — Subject isolation…'],
+    [82,'Stage 4 — SDXL-Turbo generative fill…'],
+    [95,'Compositing & formatting output…'],
+  ];
+  let si = 0;
+  const ticker = setInterval(()=>{
+    if(si < stageLabels.length){
+      setProgress(stageLabels[si][0]);
+      addLog('info', stageLabels[si][1]);
+      si++;
+    }
+  }, 900);
+
+  try{
+    const r = await fetch(API+'/api/enhance', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body),
+    });
+    clearInterval(ticker);
+
+    if(!r.ok){
+      const err = await r.json();
+      throw new Error(err.error || r.statusText);
+    }
+
+    const data = await r.json();
+    setProgress(100);
+    resultB64 = data.enhanced_image;
+
+    const outSrc = 'data:image/png;base64,'+resultB64;
+    document.getElementById('preview-out').src = outSrc;
+    document.getElementById('preview-out').style.opacity = '1';
+    document.getElementById('out-dim').textContent = data.width+'×'+data.height;
+
+    data.pipeline_log.forEach(l=>{
+      addLog(l.skipped?'warn':'ok', `${l.stage}: ${l.skipped?'skipped':'done'} · ${l.elapsed_ms}ms`);
+    });
+    addLog('ok', `✓ Pipeline complete in ${data.total_ms}ms`);
+
+    document.getElementById('dl-info').textContent = `Enhanced · ${data.width}×${data.height} · ${data.total_ms}ms`;
+    document.getElementById('dl-bar').classList.add('show');
+    notify('Enhancement complete!', 'success');
+
+  }catch(err){
+    clearInterval(ticker);
+    addLog('err', 'Pipeline error: '+err.message);
+    notify('Error: '+err.message, 'error');
+  }
+
+  btn.disabled = false;
+  btn.textContent = '✦ Run Enhancement Pipeline';
+}
+
+/* ── Download ───────────────────────────────────────────────── */
+function downloadResult(){
+  if(!resultB64) return;
+  const a = document.createElement('a');
+  a.href = 'data:image/png;base64,'+resultB64;
+  a.download = 'accesco_enhanced_'+Date.now()+'.png';
+  a.click();
+}
+
+/* ── Nav ────────────────────────────────────────────────────── */
+function showPage(p){
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  addLog('info', `Switched to view: ${p}`);
+}
+
+/* ── Init ───────────────────────────────────────────────────── */
+checkStatus();
+</script>
+</body>
+</html>
